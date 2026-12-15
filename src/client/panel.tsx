@@ -230,7 +230,7 @@ interface JobView {
   executionEndTime: number | null
   executionError: { message?: string; exception_message?: string; node_type?: string } | null
   outputsCount: number
-  previewOutput: { filename?: string; subfolder?: string; type?: string; mediaType?: string } | null
+  previewOutput: { filename?: string; subfolder?: string; type?: string; mediaType?: string; content?: string; truncated?: boolean; nodeId?: string } | null
   workflowId: string | null
   workflowName: string | null
   ours: boolean

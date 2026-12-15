@@ -1,14 +1,14 @@
 /**
  * Offline host-compatibility test: install gate, load seam and the jobs
- * contract, across every dsh line `engines.dsh` admits (0.1.2 … 0.2.x).
+ * contract, for the single dsh line `engines.dsh` admits (^0.3.0-rc.2).
  *
  * Drives the plugin's public entry `apply(ctx, entryConfig)` from the built
  * bundle (../lib/index.js) against a stub host context that models ONLY the
  * host boundary the plugin duck-types: tools registry, settings, skills,
  * webServer, jobs, event bus, credentials. No plugin internals are mocked;
  * ComfyUI itself is a stubbed `fetch`. Also asserts the manifest's
- * `engines.dsh` (read by dsh 0.2.1+) and `@deepseek-ai/dsh-settings` peer range
- * (read by older hosts) the way the host gates them (semver with
+ * `engines.dsh` and the `@deepseek-ai/dsh-settings` peer range the way the
+ * host gates them (semver with
  * { includePrerelease: true }).
  *
  * Deterministic and offline. The progress tracker still best-effort dials the
@@ -77,7 +77,7 @@ function compareVersions(a, b) {
 
 // Caret bounds mirror real semver: lower bound is the segment version itself
 // (prerelease included), upper bound bumps the leftmost nonzero component and
-// always carries a `-0` prerelease, e.g. `^0.2.0-rc.1` → [0.2.0-rc.1, 0.3.0-0).
+// always carries a `-0` prerelease, e.g. `^0.3.0-rc.2` → [0.3.0-rc.2, 0.4.0-0).
 function caretBounds(segment) {
   const lo = parseVersion(segment)
   if (lo === null) throw new Error(`unparseable range segment: ^${segment}`)
@@ -156,7 +156,7 @@ function createHostStub(extraServices = {}) {
   }
   const disposers = []
   const services = {
-    // 0.1.7+/0.2.x host shape: volatile Config page policy — NO installSection.
+    // 0.3.x host shape: volatile Config page policy — NO installSection.
     settings: {
       configure: (options, fiber) => {
         calls.configure.push({ options, fiber })
@@ -233,7 +233,7 @@ function disposeAll(disposers) {
 const { apply } = await import('../lib/index.js')
 
 // ---------------------------------------------------------------------------
-// 1. Load seam: apply(ctx, entryConfig) against a 0.2.x-shaped host.
+// 1. Load seam: apply(ctx, entryConfig) against a 0.3.x-shaped host.
 // ---------------------------------------------------------------------------
 const dataDir = mkdtempSync(join(tmpdir(), 'dsh-comfyui-host-compat-'))
 const { ctx, calls, disposers } = createHostStub()
@@ -252,7 +252,7 @@ try {
 }
 // The signal is the registrations apply left behind, not the absence of a throw.
 check(
-  'apply(ctx, entryConfig) completes against a 0.2.x-shaped host (no installSection) and registers onto it',
+  'apply(ctx, entryConfig) completes against a 0.3.x-shaped host (no installSection) and registers onto it',
   applyCompleted && calls.tools.length > 0 && calls.configure.length > 0,
   `completed=${applyCompleted} tools=${calls.tools.length} configure=${calls.configure.length}`,
 )
@@ -335,10 +335,11 @@ disposeAll(disposers)
 rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
 
 // ---------------------------------------------------------------------------
-// 2. Install gate: dsh 0.2.1+ reads ONLY engines.dsh (and ignores the peer
-// when it is present); older hosts read ONLY the dsh-settings peer. Both must
-// admit every target host line and reject out-of-range versions, so the check
-// cannot pass vacuously.
+// 2. Install gate: dsh 0.3.x reads ONLY engines.dsh (and ignores the peer
+// when it is present); the dsh-settings peer range is kept in sync for
+// tooling and older loaders. Both must admit ^0.3.0-rc.2 — semver caret on
+// 0.3.0-rc.2 is [0.3.0-rc.2, 0.4.0-0), so 0.3.0 stable itself is admitted —
+// and reject out-of-range versions, so the check cannot pass vacuously.
 // ---------------------------------------------------------------------------
 const manifest = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'))
 const gates = {
@@ -346,18 +347,10 @@ const gates = {
   'dsh-settings peer': manifest.peerDependencies?.['@deepseek-ai/dsh-settings'],
 }
 const mustSatisfy = [
-  '0.1.2-alpha.4',
-  '0.1.5-alpha.1',
-  '0.1.6-alpha.1',
-  '0.1.7-alpha.1',
-  '0.1.7-rc.2',
-  '0.2.0-rc.1',
-  '0.2.0-rc.2',
-  '0.2.0',
-  '0.2.1-alpha.1',
-  '0.2.1-rc.2',
+  '0.3.0-rc.2',
+  '0.3.0',
 ]
-const mustNotSatisfy = ['0.1.1', '0.3.0-alpha.1', '0.3.0']
+const mustNotSatisfy = ['0.3.0-0', '0.3.0-alpha.1', '0.2.1-rc.2', '0.4.0-0']
 for (const [gate, range] of Object.entries(gates)) {
   check(`manifest declares ${gate}`, typeof range === 'string' && range.length > 0, `range=${JSON.stringify(range)}`)
   if (typeof range !== 'string') continue
@@ -370,9 +363,9 @@ for (const [gate, range] of Object.entries(gates)) {
 }
 
 // ---------------------------------------------------------------------------
-// 3. Jobs contract: mode:"async" against both jobs shapes. dsh 0.1.2–0.1.6
-// take the Agent handle as owner and read `output`; 0.1.7+ (has `readAt`)
-// take the SessionId and read `result`. ComfyUI is a stubbed fetch.
+// 3. Jobs contract: mode:"async" against the single jobs shape the declared
+// host line exposes: the SessionId is the owner and the outcome text rides
+// `result`. ComfyUI is a stubbed fetch.
 // ---------------------------------------------------------------------------
 const realFetch = globalThis.fetch
 let historyStatus = 'success'
@@ -393,90 +386,81 @@ globalThis.fetch = async (url, init) => {
 }
 
 const agent = { id: 'compat-session' }
+const host = 'dsh 0.3.x jobs'
 // A minimal hand-written API workflow — comfyui_run takes nothing else now.
 const handWritten = () => ({
   8: { class_type: 'EmptyImage', inputs: { width: 64, height: 64, batch_size: 1, color: 0 } },
   9: { class_type: 'SaveImage', inputs: { images: ['8', 0], filename_prefix: 'compat' } },
 })
-for (const legacy of [true, false]) {
-  const host = legacy ? 'dsh 0.1.2–0.1.6 jobs' : 'dsh 0.1.7+ jobs'
-  const textKey = legacy ? 'output' : 'result'
-  const otherKey = legacy ? 'result' : 'output'
-  for (const outcome of ['success', 'error']) {
-    historyStatus = outcome
-    const specs = []
-    const jobs = {
-      start: (spec) => {
-        specs.push(spec)
-        return 'job-1'
-      },
-      ...(legacy ? {} : { readAt: () => undefined }),
-    }
-    const stub = createHostStub({ jobs })
-    const jobDataDir = mkdtempSync(join(tmpdir(), 'dsh-comfyui-host-compat-jobs-'))
-    try {
-      await apply(stub.ctx, { baseUrl: 'http://127.0.0.1:8188', dataDir: jobDataDir, pollIntervalMs: 10 })
-      const run = stub.calls.tools.find((t) => t.name === 'comfyui_run')
-      const value = await run.execute(
-        { workflow: handWritten(), mode: 'async' },
-        { agent, signal: new AbortController().signal },
-      )
+for (const outcome of ['success', 'error']) {
+  historyStatus = outcome
+  const specs = []
+  const jobs = {
+    start: (spec) => {
+      specs.push(spec)
+      return 'job-1'
+    },
+  }
+  const stub = createHostStub({ jobs })
+  const jobDataDir = mkdtempSync(join(tmpdir(), 'dsh-comfyui-host-compat-jobs-'))
+  try {
+    await apply(stub.ctx, { baseUrl: 'http://127.0.0.1:8188', dataDir: jobDataDir, pollIntervalMs: 10 })
+    const run = stub.calls.tools.find((t) => t.name === 'comfyui_run')
+    const value = await run.execute(
+      { workflow: handWritten(), mode: 'async' },
+      { agent, signal: new AbortController().signal },
+    )
+    check(
+      `${host} (${outcome}): comfyui_run async starts a background job`,
+      value?.kind === 'background' && value.jobId === 'job-1' && specs.length === 1,
+      JSON.stringify(value),
+    )
+    // The receipt the model reads: end the turn; the host posts the notice.
+    const receipt = run.output.render({}, value)[0]?.text ?? ''
+    check(
+      `${host} (${outcome}): background receipt says to end the turn and await the notice`,
+      receipt.includes('end your turn') && receipt.includes('completion notice'),
+      receipt,
+    )
+    const spec = specs[0]
+    check(
+      `${host} (${outcome}): owner is the SessionId`,
+      spec?.owner === agent.id,
+      `owner=${JSON.stringify(spec?.owner)}`,
+    )
+    const done = await spec.run().done
+    if (outcome === 'success') {
+      const text = typeof done.result === 'string' ? done.result : ''
       check(
-        `${host} (${outcome}): comfyui_run async starts a background job`,
-        value?.kind === 'background' && value.jobId === 'job-1' && specs.length === 1,
-        JSON.stringify(value),
-      )
-      // The receipt the model reads: end the turn where the host notifies.
-      const receipt = run.output.render({}, value)[0]?.text ?? ''
-      check(
-        `${host} (${outcome}): background receipt ${legacy ? 'does not promise a notice' : 'says to end the turn and await the notice'}`,
-        legacy
-          ? !receipt.includes('completion notice') && receipt.includes('job_output')
-          : receipt.includes('end your turn') && receipt.includes('completion notice'),
-        receipt,
-      )
-      const spec = specs[0]
-      check(
-        `${host} (${outcome}): owner is ${legacy ? 'the Agent handle' : 'the SessionId'}`,
-        spec?.owner === (legacy ? agent : agent.id),
-        `owner=${JSON.stringify(spec?.owner)}`,
-      )
-      const done = await spec.run().done
-      if (outcome === 'success') {
-        const text = typeof done[textKey] === 'string' ? done[textKey] : ''
-        check(
-          `${host}: completed outcome carries the result text in \`${textKey}\` only`,
-          done.status === 'completed' && text.includes('prompt compat-prompt') && !(otherKey in done),
-          JSON.stringify(done),
-        )
-        check(
-          `${host}: result text embeds the image as ready-to-paste Markdown`,
-          /^!\[image 1\]\(\S*\/comfyui\/media\?file=compat_00001_\.png\S*\)$/m.test(text),
-          text,
-        )
-      } else {
-        const surfaced = legacy
-          ? typeof done.output === 'string' && done.output.length > 0
-          : typeof done.detail === 'string' && done.detail.startsWith('comfyui: ')
-        check(
-          `${host}: failed outcome surfaces the ComfyUI error in \`${legacy ? 'output' : 'detail'}\``,
-          done.status === 'failed' && surfaced && !(otherKey in done),
-          JSON.stringify(done),
-        )
-      }
-      // No key may be present-but-undefined (lossless-JSON validation, #9).
-      check(
-        `${host} (${outcome}): outcome has no undefined-valued keys`,
-        Object.values(done).every((v) => v !== undefined),
+        `${host}: completed outcome carries the result text in \`result\``,
+        done.status === 'completed' && text.includes('prompt compat-prompt') && !('output' in done),
         JSON.stringify(done),
       )
-    } catch (error) {
-      failures += 1
-      console.log(`  FAIL ${host} (${outcome}) threw — ${error && error.stack ? error.stack : error}`)
-    } finally {
-      disposeAll(stub.disposers)
-      rmSync(jobDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
+      check(
+        `${host}: result text embeds the image as ready-to-paste Markdown`,
+        /^!\[image 1\]\(\S*\/comfyui\/media\?file=compat_00001_\.png\S*\)$/m.test(text),
+        text,
+      )
+    } else {
+      const surfaced = typeof done.detail === 'string' && done.detail.startsWith('comfyui: ')
+      check(
+        `${host}: failed outcome surfaces the ComfyUI error in \`detail\``,
+        done.status === 'failed' && surfaced && !('output' in done),
+        JSON.stringify(done),
+      )
     }
+    // No key may be present-but-undefined (lossless-JSON validation, #9).
+    check(
+      `${host} (${outcome}): outcome has no undefined-valued keys`,
+      Object.values(done).every((v) => v !== undefined),
+      JSON.stringify(done),
+    )
+  } catch (error) {
+    failures += 1
+    console.log(`  FAIL ${host} (${outcome}) threw — ${error && error.stack ? error.stack : error}`)
+  } finally {
+    disposeAll(stub.disposers)
+    rmSync(jobDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
   }
 }
 globalThis.fetch = realFetch
@@ -485,7 +469,7 @@ globalThis.fetch = realFetch
 // 3a. job_kill cancels THIS prompt only: dequeue while pending, prompt-scoped
 // interrupt while running — never a bare /interrupt that would stop whatever
 // ComfyUI is running (another session's job). The killed job settles as
-// `killed`, and the 0.1.7+ handle receives a status-line progress update.
+// `killed`, and the job handle receives a status-line progress update.
 // ---------------------------------------------------------------------------
 for (const where of ['pending', 'running']) {
   const posts = []
@@ -513,7 +497,6 @@ for (const where of ['pending', 'running']) {
         specs.push(spec)
         return 'job-cancel'
       },
-      readAt: () => undefined,
     },
   })
   const cancelDataDir = mkdtempSync(join(tmpdir(), 'dsh-comfyui-host-compat-cancel-'))
@@ -536,7 +519,7 @@ for (const where of ['pending', 'running']) {
     )
     check(`job_kill while ${where}: job settles as killed`, done.status === 'killed', JSON.stringify(done))
     check(
-      `job_kill while ${where}: 0.1.7+ handle got a progress line (published once, not every poll)`,
+      `job_kill while ${where}: handle got a progress line (published once, not every poll)`,
       progress.length === 1 && progress[0] === 'waiting for ComfyUI',
       JSON.stringify(progress),
     )

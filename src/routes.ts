@@ -169,15 +169,15 @@ function methodIs(request: IncomingMessage, method: string): boolean {
  * companion workflow image (same basename, .png) in the video's `workflow`
  * field; prefer it. Without one, drop the preview entirely.
  */
-function previewThumb(preview: { filename?: string; subfolder?: string; type?: string; mediaType?: string; workflow?: string } | null): { filename?: string; subfolder?: string; type?: string; mediaType?: string } | null {
+function previewThumb(preview: { filename?: string; subfolder?: string; type?: string; mediaType?: string; workflow?: string; content?: string; truncated?: boolean; nodeId?: string } | null): { filename?: string; subfolder?: string; type?: string; mediaType?: string; content?: string; truncated?: boolean; nodeId?: string } | null {
   if (preview === null || preview.filename === undefined || preview.filename === null) return null
   const isMedia = preview.mediaType === 'gifs' || preview.mediaType === 'video' || preview.mediaType === 'audio'
     || /\.(mp4|webm|mov|mkv|avi|mp3|wav|ogg|flac|m4a|aac|opus)$/i.test(preview.filename)
   if (!isMedia) {
-    return { filename: preview.filename, subfolder: preview.subfolder ?? '', type: preview.type ?? 'output', mediaType: preview.mediaType }
+    return { filename: preview.filename, subfolder: preview.subfolder ?? '', type: preview.type ?? 'output', mediaType: preview.mediaType, content: preview.content, truncated: preview.truncated, nodeId: preview.nodeId }
   }
   if (typeof preview.workflow === 'string' && preview.workflow !== '' && /\.(png|jpe?g|webp|gif)$/i.test(preview.workflow)) {
-    return { filename: preview.workflow, subfolder: preview.subfolder ?? '', type: preview.type ?? 'output', mediaType: 'image' }
+    return { filename: preview.workflow, subfolder: preview.subfolder ?? '', type: preview.type ?? 'output', mediaType: 'image', content: preview.content, truncated: preview.truncated, nodeId: preview.nodeId }
   }
   return null
 }

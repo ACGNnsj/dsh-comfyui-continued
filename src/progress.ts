@@ -1,16 +1,20 @@
 /**
- * Live generation progress, fed by ComfyUI's WebSocket. The server broadcasts
- * `progress` events ({value, max, node, prompt_id}) to every connected client,
- * so one shared socket tracks progress for all queue tasks — including ones
- * the plugin did not submit. Progress is best-effort: a remote server behind
- * an authenticating proxy (or one that never connects) simply shows queue
- * tasks without a progress bar. Reconnects on drop until dispose.
+ * Live generation progress, fed by ComfyUI's WebSocket. ComfyUI 0.49 emits
+ * `progress_state` snapshots ({prompt_id, nodes: {node_id: {value, max,
+ * state, display_node_id, node_id}}}) — and only to the submitting client,
+ * so one shared socket keyed by CLIENT_ID tracks progress for the prompts
+ * this plugin queued. Older servers emit a per-node `progress` event
+ * ({value, max, node, prompt_id}) instead; both shapes are accepted, and
+ * the node id is a string on new servers (numeric on old ones). Progress is
+ * best-effort: a remote server behind an authenticating proxy (or one that
+ * never connects) simply shows queue tasks without a progress bar.
+ * Reconnects on drop until dispose.
  */
 
 export interface RunProgress {
   value: number
   max: number
-  node: number | null
+  node: string | null
 }
 
 export class ProgressTracker {
@@ -61,16 +65,47 @@ export class ProgressTracker {
     } catch {
       return
     }
-    if (message?.type !== 'progress' || !isObject(message.data)) return
+    if (!isObject(message?.data)) return
     const promptId = message.data.prompt_id
-    const value = message.data.value
-    const max = message.data.max
-    if (typeof promptId !== 'string' || promptId === '' || typeof value !== 'number' || typeof max !== 'number') return
-    this.progress.set(promptId, {
-      value,
-      max,
-      node: typeof message.data.node === 'number' ? message.data.node : null,
-    })
+    if (typeof promptId !== 'string' || promptId === '') return
+    if (message.type === 'progress') {
+      // Legacy per-node event (pre-0.49 servers): node id was numeric, the
+      // new `progress_state` shape carries it as a string.
+      const value = message.data.value
+      const max = message.data.max
+      if (typeof value !== 'number' || typeof max !== 'number') return
+      const node = message.data.node
+      this.progress.set(promptId, {
+        value,
+        max,
+        node: typeof node === 'string' && node !== '' ? node : typeof node === 'number' ? String(node) : null,
+      })
+      return
+    }
+    if (message.type !== 'progress_state') return
+    const nodes = message.data.nodes
+    if (!isObject(nodes)) return
+    // A snapshot of every node's state for the prompt: report the running
+    // one (the sampler), falling back to the first node with numbers.
+    let best: RunProgress | undefined
+    let bestRunning = false
+    for (const entry of Object.values(nodes)) {
+      if (!isObject(entry)) continue
+      const value = entry.value
+      const max = entry.max
+      if (typeof value !== 'number' || typeof max !== 'number') continue
+      const rawNode = entry.display_node_id ?? entry.node_id
+      const node = typeof rawNode === 'string' && rawNode !== ''
+        ? rawNode
+        : typeof rawNode === 'number' ? String(rawNode) : null
+      const running = entry.state === 'running'
+      if (best === undefined || (running && !bestRunning)) {
+        best = { value, max, node }
+        bestRunning = running
+      }
+      if (running) break
+    }
+    if (best !== undefined) this.progress.set(promptId, best)
   }
 
   private scheduleRetry(wsUrl: string): void {

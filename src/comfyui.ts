@@ -61,10 +61,12 @@ export interface ComfyUIJob {
   create_time: number | null
   execution_start_time?: number | null
   execution_end_time?: number | null
+  execution_status?: string | null
+  execution_meta?: Record<string, unknown> | null
   execution_error?: { message?: string; exception_message?: string; node_type?: string } | null
   outputs_count: number
   previewable_outputs_count: number
-  preview_output?: { filename?: string; subfolder?: string; type?: string; mediaType?: string } | null
+  preview_output?: { filename?: string; subfolder?: string; type?: string; mediaType?: string; content?: string; truncated?: boolean; nodeId?: string } | null
   workflow_id?: string | null
   outputs?: Record<string, unknown>
   workflow?: { prompt: unknown; extra_data?: Record<string, unknown> }
@@ -271,6 +273,14 @@ export class ComfyUIClient {
   async queuePrompt(    workflow: unknown,
     options: { promptId?: string; front?: boolean; extraData?: Record<string, unknown> } = {},
   ): Promise<string> {
+    // ComfyUI 0.49 validates a client-supplied prompt_id as a canonical
+    // lowercase hyphenated UUID and 400s with `invalid_prompt_id` otherwise.
+    // No caller in this plugin passes one (the server-minted id is used), so
+    // this is a fail-fast guard for future callers, not a hot path.
+    if (options.promptId !== undefined
+      && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(options.promptId)) {
+      throw new ComfyUIError(`queuePrompt: client prompt_id must be a canonical lowercase UUID, got ${JSON.stringify(options.promptId)}`)
+    }
     const payload: Record<string, unknown> = { prompt: workflow, client_id: CLIENT_ID }
     if (options.promptId !== undefined) payload['prompt_id'] = options.promptId
     if (options.front === true) payload['front'] = true
@@ -362,9 +372,10 @@ export class ComfyUIClient {
    * Stop one prompt without touching anyone else's work: dequeue it while
    * pending, interrupt it only while it is the running one, no-op once it has
    * left the queue. A bare `interrupt()` stops whatever is running — another
-   * session's job or the user's own ComfyUI run — and ComfyUI versions before
-   * prompt-scoped interrupts ignore the `prompt_id` body, hence the queue
-   * check. (Older servers keep a tiny race: the prompt could finish between
+   * session's job or the user's own ComfyUI run. ComfyUI 0.49's `/interrupt`
+   * already scopes by `prompt_id`; the queue check stays so a pending prompt
+   * is dequeued cleanly and a finished one is a no-op. (The check-and-interrupt
+   * pair keeps a tiny race on every server: the prompt could finish between
    * the check and the interrupt.)
    */
   async cancelPrompt(promptId: string): Promise<void> {

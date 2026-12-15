@@ -187,8 +187,8 @@ export interface BackgroundResult {
   jobId: string
   promptId: string
   label: string
-  /** The host posts a completion notice (and wakes an idle agent) — dsh 0.1.7+ jobs. */
-  notifies: boolean
+  /** The host posts a completion notice (and wakes an idle agent). */
+  notifies: true
   /** The model-facing receipt (`backgroundText`), carried in the value for code-dispatched calls. */
   report?: string
 }
@@ -208,62 +208,50 @@ interface ToolDefinition {
 }
 
 /**
- * The jobs service spans two contracts, and `engines.dsh` admits both:
- * - dsh 0.1.2–0.1.6: `owner` is the Agent handle; the job_output text is the
- *   outcome's `output`.
- * - dsh 0.1.7+ (0.2.x included): `owner` is the SessionId the registry looks
- *   up (`agents.get(sessionId)` — an Agent object fails every async start with
- *   `session "[object Object]" has no live agent`); the text is `result`.
- * `readAt` arrived with that switch, so it is the feature test (`sessionJobs`).
+ * The 0.3.0 jobs contract (the only one `engines.dsh` admits): `owner` is
+ * the SessionId the registry looks up (`agents.get(sessionId)` — an Agent
+ * object fails every async start with
+ * `session "[object Object]" has no live agent`); the job_output text is
+ * the outcome's `result`, and a failure reason rides `detail`.
  */
 interface JobsService {
   start(spec: {
     kind: string
     label: string
     owner?: unknown
-    /** 0.1.7+ hands the job handle in; older hosts call `run()` bare. */
+    /** The host hands the job handle in for status-line updates. */
     run(job?: JobHandle): {
       cancel(reason?: string): void
       done: Promise<JobOutcome>
     }
   }): string
-  readAt?: unknown
 }
 
-/** The 0.1.7+ job handle — only its status-line progress is used here. */
+/** The job handle — only its status-line progress is used here. */
 interface JobHandle {
   updateProgress?(line: string): void
 }
 
-type JobOutcome =
-  | { status: 'completed' | 'killed' | 'failed'; detail?: string; result?: string }
-  | { status: 'completed' | 'killed' | 'failed'; detail?: string; output?: string }
-
-function sessionJobs(jobs: JobsService): boolean {
-  return typeof jobs.readAt === 'function'
-}
+type JobOutcome = { status: 'completed' | 'killed' | 'failed'; detail?: string; result?: string }
 
 /** The job owner for a tool call, in the shape this host's registry resolves. */
-function jobOwner(jobs: JobsService, agent: unknown): { owner?: unknown } {
+function jobOwner(agent: unknown): { owner?: unknown } {
   if (agent === undefined) return {}
-  if (!sessionJobs(jobs)) return { owner: agent }
   const id = typeof agent === 'object' && agent !== null ? (agent as { id?: unknown }).id : undefined
   return typeof id === 'string' && id !== '' ? { owner: id } : {}
 }
 
 /** A completed job: `text` is what the model's next job_output receives. */
-function jobCompleted(jobs: JobsService, text: string): JobOutcome {
-  return sessionJobs(jobs) ? { status: 'completed', result: text } : { status: 'completed', output: text }
+function jobCompleted(text: string): JobOutcome {
+  return { status: 'completed', result: text }
 }
 
 /**
- * A failed job. 0.1.7+ shows `detail` as the status-line reason, so the
- * message goes there; older hosts hand `output` to job_output instead.
+ * A failed job: the host shows `detail` as the status-line reason, so the
+ * message goes there.
  */
-function jobFailed(jobs: JobsService, message: string): JobOutcome {
-  return sessionJobs(jobs)
-    ? { status: 'failed', detail: `comfyui: ${message}` }
-    : { status: 'failed', detail: 'comfyui', output: message }
+function jobFailed(message: string): JobOutcome {
+  return { status: 'failed', detail: `comfyui: ${message}` }
 }
 
 /** The job status line for one prompt: sampler progress once the WebSocket reports any. */
@@ -281,7 +269,7 @@ function progressLine(progress: RunProgress | undefined): string {
  *   settles the job as killed. A bare `interrupt()` here used to stop
  *   whatever ComfyUI was running, i.e. someone else's job when this one was
  *   still queued.
- * - On 0.1.7+ hosts the status line carries live sampler progress (from the
+ * - The status line carries live sampler progress (from the
  *   ProgressTracker, pulled once per history poll — no extra timer), so
  *   job_list shows the job moving instead of inviting a status poll.
  */
@@ -296,7 +284,7 @@ function startPromptJob(
   return jobs.start({
     kind: 'comfyui',
     label,
-    ...jobOwner(jobs, opts.agent),
+    ...jobOwner(opts.agent),
     run: (job) => {
       const startedAt = Date.now()
       const controller = new AbortController()
@@ -327,12 +315,12 @@ function startPromptJob(
             summary: summarizeMedia(items),
             ...(opts.prompts !== undefined && opts.prompts.length > 0 ? { prompts: opts.prompts } : {}),
           }
-          return jobCompleted(jobs, runResultText(subject, result))
+          return jobCompleted(runResultText(subject, result))
         } catch (error) {
           runtime.untrack(promptId)
           if (controller.signal.aborted) return { status: 'killed', detail: 'comfyui: cancelled' }
           const message = error instanceof Error ? error.message : String(error)
-          return jobFailed(jobs, message)
+          return jobFailed(message)
         }
       })()
       return {
@@ -469,9 +457,7 @@ function runResultText(subject: string, result: RunResult): string {
 function backgroundText(subject: string, result: BackgroundResult): string {
   const head = `${subject} started in the background (job ${result.jobId}, prompt ${result.promptId}).`
   const collect = 'call job_output once (no wait) — its result already contains ready-to-paste Markdown for the media.'
-  return result.notifies
-    ? `${head} Do not wait, poll or call job_output now: tell the user it is generating and end your turn. You will get a completion notice in this session when it finishes; then ${collect}`
-    : `${head} Do not block on it: continue with other work or end your turn. To collect it later, ${collect}`
+  return `${head} Do not wait, poll or call job_output now: tell the user it is generating and end your turn. You will get a completion notice in this session when it finishes; then ${collect}`
 }
 
 function renderRunResult(_args: unknown, value: unknown): unknown[] {
@@ -584,7 +570,7 @@ function runDefinition(runtime: ComfyUIRuntime, ctx: Context): ToolDefinition {
           throw new Error('comfyui_run: background jobs unavailable — load @deepseek-ai/dsh-jobs-local and @deepseek-ai/dsh-tool-jobs')
         }
         const jobId = startPromptJob(jobs, runtime, client, { promptId, label, subject: 'ComfyUI', waitMs, agent: exec.agent })
-        const result: BackgroundResult = { kind: 'background', jobId, promptId, label, notifies: sessionJobs(jobs) }
+        const result: BackgroundResult = { kind: 'background', jobId, promptId, label, notifies: true }
         return { ...result, report: backgroundText('ComfyUI generation', result) }
       }
 
@@ -1012,7 +998,7 @@ function workflowDefinition(runtime: ComfyUIRuntime, ctx: Context): ToolDefiniti
           throw new Error('comfyui_workflow: background jobs unavailable — load @deepseek-ai/dsh-jobs-local and @deepseek-ai/dsh-tool-jobs')
         }
         const jobId = startPromptJob(jobs, runtime, client, { promptId, label: saved.name, subject: 'ComfyUI workflow', waitMs, agent: exec.agent, prompts })
-        const background: BackgroundResult = { kind: 'background', jobId, promptId, label: saved.name, notifies: sessionJobs(jobs) }
+        const background: BackgroundResult = { kind: 'background', jobId, promptId, label: saved.name, notifies: true }
         return { action: 'run', id, workflowName: saved.name, background, report: backgroundText('ComfyUI workflow', background) }
       }
       const result = await waitSync(runtime, client, promptId, config, exec.signal, waitMs, { prompts })

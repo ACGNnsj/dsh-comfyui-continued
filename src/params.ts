@@ -666,7 +666,7 @@ export function applyWorkflowParameters(
     const isComboChild = comboChildKeys.has(`${param.nodeId}:${param.inputKey}`)
     // Upload parameters accept any server-side filename (uploaded files, or
     // ComfyUI's "[output]"-annotated paths); options are only a reference list.
-    if (param.options !== undefined && param.options.length > 0 && !isComboChild && param.upload === undefined && !param.options.includes(value as string | number)) {
+    if (param.options !== undefined && param.options.length > 0 && !isComboChild && param.upload === undefined && !Array.isArray(value) && !param.options.includes(value as string | number)) {
       throw new Error(`parameter "${param.name}" value ${JSON.stringify(value)} is not one of the allowed options: ${param.options.join(', ')}`)
     }
     if (param.type === 'string' && typeof value !== 'string') continue

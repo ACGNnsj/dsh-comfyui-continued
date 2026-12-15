@@ -61,23 +61,17 @@ interface CredentialsService {
   resolve(ref: string): Promise<{ value: string; source: string } | undefined>
 }
 
-/** Structural slice of the settings service. `installSection` arrived with
- * the 0.1.2 line and is checked at runtime: some hosts report a settings
- * service without it (Issue #4 — the client still renders the section, but a
- * save would fail with "namespace not registered"), and a throwing inject
- * callback must never take the plugin down. */
+/** Structural slice of the settings service. Since dsh 0.1.7 the settings
+ * service edits Config `.volatile()` fields directly and a save arrives via
+ * `loader/volatile-update`; `configure` is checked at runtime because a
+ * throwing inject callback must never take the plugin down. The pre-0.1.7
+ * `installSection` registry was removed with the single-line 0.3.x
+ * declaration — old hosts never load this build. */
 interface SettingsService {
   readonly writable: boolean
   update(ns: unknown, patch: Record<string, unknown>): Promise<void>
-  /** dsh 0.1.7+: page policy for a plugin instance; returns the disposer. */
+  /** Page policy for a plugin instance; returns the disposer. */
   configure?(presentation: { auto?: boolean }, owner: Context['fiber']): () => void
-  installSection?(
-    ctx: Context,
-    ns: string,
-    schema: unknown,
-    initial: unknown,
-    hooks: { setSource: (current: unknown) => void; onChange: () => void },
-  ): unknown
 }
 
 async function resolveApiKey(ctx: Context, envName: string): Promise<string | undefined> {
@@ -355,24 +349,12 @@ export async function apply(ctx: Context, entryConfig: Partial<Record<keyof Conf
     },
   }
 
-  // The settings section rides the plugin fiber: a host without a settings
-  // service simply never registers it, and the entry config stands as composed.
-  let source: () => ConfigType = () => resolved
+  // The settings page policy rides the plugin fiber: a host without a
+  // settings service simply never registers it, and the entry config stands
+  // as composed. Saves arrive through `loader/volatile-update` above.
   ctx.inject(['settings'], (settingsCtx) => {
     const settings = settingsCtx.settings as SettingsService
-    if (typeof settings.installSection === 'function') {
-      // dsh 0.1.2–0.1.5: the section registry keeps its own copy of the values.
-      settings.installSection(ctx, COMFYUI_NS, Config, resolved, {
-        setSource: (current) => {
-          source = current as () => ConfigType
-        },
-        onChange: () => {
-          refreshConfig(resolveConfig(source() as Partial<Record<keyof ConfigType, unknown>>, defaultDataDir()))
-        },
-      })
-      return
-    }
-    // dsh 0.1.7+: forms are projected from the volatile Config fields and a
+    // Forms are projected from the volatile Config fields and a
     // save arrives through loader/volatile-update above. This plugin ships its
     // own settings page, so opt out of any auto-generated one.
     if (typeof settings.configure === 'function') {
