@@ -1,5 +1,5 @@
 /**
- * dsh-comfyui host entry: wires the tools, HTTP routes, and media proxy, and
+ * dsh-comfyui-continued host entry: wires the tools, HTTP routes, and media proxy, and
  * registers the `comfyui:` settings section so the browser settings page can
  * persist config without editing cordis.yml. Everything unmounts with the
  * plugin fiber.
@@ -25,7 +25,7 @@ import { mountComfyUIRoutes } from './routes.js'
 import { mountComfyUIProxy } from './proxy.js'
 import { createHostHint, detectLanOrigin } from './host-hint.js'
 
-export const name = 'dsh-comfyui'
+export const name = 'dsh-comfyui-continued'
 export { Config }
 
 /**

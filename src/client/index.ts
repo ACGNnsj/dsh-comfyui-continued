@@ -1,5 +1,5 @@
 /**
- * dsh-comfyui client half: registers the comfyui_run tool card and the
+ * dsh-comfyui-continued client half: registers the comfyui_run tool card and the
  * ComfyUI settings page. Registered through slots.inject so contributions
  * wait on the real slot declarations and unwind with this plugin's fiber.
  */
@@ -12,7 +12,7 @@ import { ComfyUITrigger, type ComfyUITriggerProps } from './trigger.tsx'
 import { injectStyles } from './styles.ts'
 import { installInlineMedia } from './inline-media.ts'
 
-export const name = 'dsh-comfyui'
+export const name = 'dsh-comfyui-continued'
 export const inject = ['slots']
 
 interface SlotsService {

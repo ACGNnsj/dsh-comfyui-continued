@@ -1,30 +1,30 @@
-# dsh-comfyui
+# dsh-comfyui-continued
 
 **English** | [中文](README.md)
 
 <p align="center">
-  <img src="logo.png" width="480" alt="dsh-comfyui logo" />
+  <img src="logo.png" width="480" alt="dsh-comfyui-continued logo" />
 </p>
 
-<h1 align="center">dsh-comfyui</h1>
+<h1 align="center">dsh-comfyui-continued</h1>
 
 <p align="center">Let the DeepSeek Harness agent smartly drive a local or remote ComfyUI to generate anything — with workflow and asset management panels, per-workflow skill packs, a companion skill and a same-origin media proxy.</p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/dsh-comfyui"><img src="https://img.shields.io/npm/v/dsh-comfyui" alt="npm version" /></a>
-  <a href="https://www.npmjs.com/package/dsh-comfyui"><img src="https://img.shields.io/npm/dm/dsh-comfyui" alt="npm downloads" /></a>
-  <img src="https://img.shields.io/npm/l/dsh-comfyui" alt="license" />
+  <a href="https://www.npmjs.com/package/dsh-comfyui-continued"><img src="https://img.shields.io/npm/v/dsh-comfyui-continued" alt="npm version" /></a>
+  <a href="https://www.npmjs.com/package/dsh-comfyui-continued"><img src="https://img.shields.io/npm/dm/dsh-comfyui-continued" alt="npm downloads" /></a>
+  <img src="https://img.shields.io/npm/l/dsh-comfyui-continued" alt="license" />
 </p>
 
+> This package is a community continuation (fork) of upstream [fandc520/dsh-comfyui](https://github.com/fandc520/dsh-comfyui), maintained at [ACGNnsj/dsh-comfyui-continued](https://github.com/ACGNnsj/dsh-comfyui-continued): from 0.6.0 it targets dsh 0.3.0-rc.2 and ComfyUI 0.49. The upstream 0.5.x / 0.3.x lines stay published under the `dsh-comfyui` package name.
+>
 > **Version pairing (pick the right dsh before installing, otherwise dshmarket shows a risk banner)**:
 >
-> | dsh-comfyui | Paired DeepSeek Harness | Notes |
+> | dsh-comfyui-continued | Paired DeepSeek Harness | Notes |
 > | --- | --- | --- |
 > | **0.6.x (latest, `latest` tag)** | **dsh 0.3.0-rc.2 and later 0.3.x** (`^0.3.0-rc.2`, incl. 0.3.0 stable) | From 0.6.0 it targets dsh 0.3.0-rc.2 and ComfyUI 0.49 (`progress_state` events, prompt-scoped interrupt) |
-> | **0.5.x (older line)** | **>= 0.1.2, < 0.3** (incl. 0.1.5 / 0.1.6 / 0.1.7 / 0.2.x prereleases) | From 0.5.3 the settings page works with dsh 0.1.7's settings model (saves apply live, no restart); from 0.5.5 it supports dsh 0.2.x |
-> | **0.3.x (beta line, `beta` tag)** | **0.1.1** | On older dsh versions stay on the 0.3.x line |
 >
-> Install: `dsh plugin --profile web add dsh-comfyui` (latest 0.6.x, requires dsh 0.3.x) / `dsh plugin --profile web add dsh-comfyui@beta` (0.3.x for older hosts).
+> Install: `dsh plugin --profile web add dsh-comfyui-continued` (requires dsh 0.3.x). For older hosts (dsh < 0.3) stay on upstream `dsh-comfyui`.
 
 ## Features
 
@@ -80,9 +80,9 @@ The DH settings page gets a "ComfyUI" section: server address, API key env var n
 
 ```sh
 # web profile
-dsh plugin --profile web add dsh-comfyui
+dsh plugin --profile web add dsh-comfyui-continued
 # desktop profile
-dsh plugin --profile desktop add dsh-comfyui
+dsh plugin --profile desktop add dsh-comfyui-continued
 ```
 
 After restarting the app: a panel entry appears in the sidebar, a "ComfyUI" section in settings, and the agent gets all tools plus the companion skill right away.

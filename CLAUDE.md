@@ -4,9 +4,9 @@
 
 ## 项目概览
 
-`dsh-comfyui` 是 **DeepSeek Harness (DSH / cordis) 的 ComfyUI 插件**：让 Agent 通过工具直接驱动 ComfyUI 生成、处理图像与视频，并在浏览器端提供工作流库 / 资产 / 队列面板、对话内媒体卡片和设置页。
+`dsh-comfyui-continued` 是 **DeepSeek Harness (DSH / cordis) 的 ComfyUI 插件**：让 Agent 通过工具直接驱动 ComfyUI 生成、处理图像与视频，并在浏览器端提供工作流库 / 资产 / 队列面板、对话内媒体卡片和设置页。它是上游 `dsh-comfyui`（fandc520/dsh-comfyui）的社区延续版，仓库在 `ACGNnsj/dsh-comfyui-continued`。
 
-- 包名 `dsh-comfyui`，ESM（`"type": "module"`），Node ≥ 22.19，MIT。
+- 包名 `dsh-comfyui-continued`（npm 上 `dsh-comfyui` 属于上游，fork 无权发布，所以 0.6.0 起换名发布；内部标识——数据目录 `dsh-comfyui`、设置命名空间 `comfyui`、预设格式 `dsh-comfyui-workflow-preset`、配套 skill 名 `dsh-comfyui-workflows`、`/comfyui/*` 路由与 `comfyui_*` 工具名——保持不变，保证已有数据与配置无缝沿用），ESM（`"type": "module"`），Node ≥ 22.19，MIT。
 - 入口：host 侧 `lib/index.js`（由 `src/*.ts` 经 tsc 编译）；浏览器侧 `client/client.js`（由 `src/client/*` 经 tsdown 打包）。
 - 宿主兼容：**0.6.x 起只适配 dsh 0.3.0-rc.2 一条线**，`engines.dsh` = `^0.3.0-rc.2`（= `[0.3.0-rc.2, 0.4.0-0)`，宿主按 includePrerelease 匹配，含 0.3.0 稳定版；开发期锁 `0.3.0-rc.2` 精确版，发布为 0.3.0 后再放宽）。dsh 0.3.x 兼容检查只读 `engines.dsh` 并忽略 peer，所以 peer 是冗余声明——保留它只为同步口径与给旧式加载器看，两处必须**同步**。0.5.x 是上一条兼容线（`< 0.3` 内核），代码已随 0.6.0 收敛为单形态，不再兼容旧 jobs/settings 双代契约。
 - peer 依赖：`@deepseek-ai/cordis`（必需）、`@deepseek-ai/dsh-settings`（`^0.3.0-rc.2`，单条 caret；0.4.0 起摘掉 optional，老宿主安装会触发 dshmarket 风险横幅而非静默降级）。运行时依赖 `@deepseek-ai/schemastery` 与 `fflate`。

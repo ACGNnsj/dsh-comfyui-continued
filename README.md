@@ -1,30 +1,30 @@
-# dsh-comfyui
+# dsh-comfyui-continued
 
 [English](README.en.md) | **中文**
 
 <p align="center">
-  <img src="logo.png" width="480" alt="dsh-comfyui logo" />
+  <img src="logo.png" width="480" alt="dsh-comfyui-continued logo" />
 </p>
 
-<h1 align="center">dsh-comfyui</h1>
+<h1 align="center">dsh-comfyui-continued</h1>
 
 <p align="center">让 DeepSeek Harness 的 Agent 智能驱动本地或远程 ComfyUI 生成任何内容。附带工作流、资产管理面板与技能包管理挂载。配套 skill 与同源媒体代理。</p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/dsh-comfyui"><img src="https://img.shields.io/npm/v/dsh-comfyui" alt="npm version" /></a>
-  <a href="https://www.npmjs.com/package/dsh-comfyui"><img src="https://img.shields.io/npm/dm/dsh-comfyui" alt="npm downloads" /></a>
-  <img src="https://img.shields.io/npm/l/dsh-comfyui" alt="license" />
+  <a href="https://www.npmjs.com/package/dsh-comfyui-continued"><img src="https://img.shields.io/npm/v/dsh-comfyui-continued" alt="npm version" /></a>
+  <a href="https://www.npmjs.com/package/dsh-comfyui-continued"><img src="https://img.shields.io/npm/dm/dsh-comfyui-continued" alt="npm downloads" /></a>
+  <img src="https://img.shields.io/npm/l/dsh-comfyui-continued" alt="license" />
 </p>
 
+> 本包是上游 [fandc520/dsh-comfyui](https://github.com/fandc520/dsh-comfyui) 的社区延续版（fork），由 [ACGNnsj/dsh-comfyui-continued](https://github.com/ACGNnsj/dsh-comfyui-continued) 维护：0.6.0 起适配 dsh 0.3.0-rc.2 与 ComfyUI 0.49。上游 0.5.x / 0.3.x 旧线仍发布在 `dsh-comfyui` 包名下。
+>
 > **版本配对（选对 dsh 版本再装，否则 dshmarket 会报风险提示）**：
 >
-> | dsh-comfyui | 配对的 DeepSeek Harness | 说明 |
+> | dsh-comfyui-continued | 配对的 DeepSeek Harness | 说明 |
 > | --- | --- | --- |
 > | **0.6.x（最新，`latest` tag）** | **dsh 0.3.0-rc.2 及以上 0.3.x 线**（`^0.3.0-rc.2`，含 0.3.0 稳定版） | 0.6.0 起适配 dsh 0.3.0-rc.2 与 ComfyUI 0.49（`progress_state` 进度事件、prompt_id 定向中断） |
-> | **0.5.x（旧线）** | **≥ 0.1.2，< 0.3**（含 0.1.5 / 0.1.6 / 0.1.7 / 0.2.x 预发布版） | 0.5.3 起兼容 dsh 0.1.7 的设置机制（设置页保存直接生效，无需重启）；0.5.5 起兼容 dsh 0.2.x |
-> | **0.3.x（beta 线，`beta` tag）** | **0.1.1** | 老版本 dsh 请留在 0.3.x 线 |
 >
-> 安装：`dsh plugin --profile web add dsh-comfyui`（装最新 0.6.x，要求 dsh 0.3.x）/ `dsh plugin --profile web add dsh-comfyui@beta`（老宿主装 0.3.x）。
+> 安装：`dsh plugin --profile web add dsh-comfyui-continued`（要求 dsh 0.3.x）。老宿主（dsh < 0.3）请继续装上游的 `dsh-comfyui`。
 
 ## 功能
 
@@ -80,9 +80,9 @@ DH 设置页新增 "ComfyUI" 分区：服务器地址、API Key 环境变量名�
 
 ```sh
 # web profile
-dsh plugin --profile web add dsh-comfyui
+dsh plugin --profile web add dsh-comfyui-continued
 # desktop profile
-dsh plugin --profile desktop add dsh-comfyui
+dsh plugin --profile desktop add dsh-comfyui-continued
 ```
 
 重启应用后：侧边栏出现面板入口，设置页出现 "ComfyUI" 分区，Agent 立即获得全部工具与配套 skill。
