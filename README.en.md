@@ -16,13 +16,13 @@
   <img src="https://img.shields.io/npm/l/dsh-comfyui-continued" alt="license" />
 </p>
 
-> This package is a community continuation (fork) of upstream [fandc520/dsh-comfyui](https://github.com/fandc520/dsh-comfyui), maintained at [ACGNnsj/dsh-comfyui-continued](https://github.com/ACGNnsj/dsh-comfyui-continued): from 0.6.0 it targets dsh 0.3.0-rc.2 and ComfyUI 0.49. The upstream 0.5.x / 0.3.x lines stay published under the `dsh-comfyui` package name.
+> This package is a community continuation (fork) of upstream [fandc520/dsh-comfyui](https://github.com/fandc520/dsh-comfyui), maintained at [ACGNnsj/dsh-comfyui-continued](https://github.com/ACGNnsj/dsh-comfyui-continued): from 0.6.0 it targets dsh 0.3.0-rc.4 and ComfyUI 0.49. The upstream 0.5.x / 0.3.x lines stay published under the `dsh-comfyui` package name.
 >
 > **Version pairing (pick the right dsh before installing, otherwise dshmarket shows a risk banner)**:
 >
 > | dsh-comfyui-continued | Paired DeepSeek Harness | Notes |
 > | --- | --- | --- |
-> | **0.6.x (latest, `latest` tag)** | **dsh 0.3.0-rc.2 and later 0.3.x** (`^0.3.0-rc.2`, incl. 0.3.0 stable) | From 0.6.0 it targets dsh 0.3.0-rc.2 and ComfyUI 0.49 (`progress_state` events, prompt-scoped interrupt) |
+> | **0.6.x (latest, `latest` tag)** | **dsh 0.3.0-rc.4 and later 0.3.x** (`^0.3.0-rc.4`, incl. 0.3.0 stable) | From 0.6.0 it targets dsh 0.3.0-rc.4 and ComfyUI 0.49 (`progress_state` events, prompt-scoped interrupt) |
 >
 > Install: `dsh plugin --profile web add dsh-comfyui-continued` (requires dsh 0.3.x). For older hosts (dsh < 0.3) stay on upstream `dsh-comfyui`.
 

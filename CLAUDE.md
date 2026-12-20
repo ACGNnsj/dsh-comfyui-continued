@@ -8,8 +8,8 @@
 
 - 包名 `dsh-comfyui-continued`（npm 上 `dsh-comfyui` 属于上游，fork 无权发布，所以 0.6.0 起换名发布；内部标识——数据目录 `dsh-comfyui`、设置命名空间 `comfyui`、预设格式 `dsh-comfyui-workflow-preset`、配套 skill 名 `dsh-comfyui-workflows`、`/comfyui/*` 路由与 `comfyui_*` 工具名——保持不变，保证已有数据与配置无缝沿用），ESM（`"type": "module"`），Node ≥ 22.19，MIT。
 - 入口：host 侧 `lib/index.js`（由 `src/*.ts` 经 tsc 编译）；浏览器侧 `client/client.js`（由 `src/client/*` 经 tsdown 打包）。
-- 宿主兼容：**0.6.x 起只适配 dsh 0.3.0-rc.2 一条线**，`engines.dsh` = `^0.3.0-rc.2`（= `[0.3.0-rc.2, 0.4.0-0)`，宿主按 includePrerelease 匹配，含 0.3.0 稳定版；开发期锁 `0.3.0-rc.2` 精确版，发布为 0.3.0 后再放宽）。dsh 0.3.x 兼容检查只读 `engines.dsh` 并忽略 peer，所以 peer 是冗余声明——保留它只为同步口径与给旧式加载器看，两处必须**同步**。0.5.x 是上一条兼容线（`< 0.3` 内核），代码已随 0.6.0 收敛为单形态，不再兼容旧 jobs/settings 双代契约。
-- peer 依赖：`@deepseek-ai/cordis`（必需）、`@deepseek-ai/dsh-settings`（`^0.3.0-rc.2`，单条 caret；0.4.0 起摘掉 optional，老宿主安装会触发 dshmarket 风险横幅而非静默降级）。运行时依赖 `@deepseek-ai/schemastery` 与 `fflate`。
+- 宿主兼容：**0.6.x 起只适配 dsh 0.3.0-rc.4 一条线**，`engines.dsh` = `^0.3.0-rc.4`（= `[0.3.0-rc.4, 0.4.0-0)`，宿主按 includePrerelease 匹配，含 0.3.0 稳定版；开发期锁 `0.3.0-rc.4` 精确版，发布为 0.3.0 后再放宽）。dsh 0.3.x 兼容检查只读 `engines.dsh` 并忽略 peer，所以 peer 是冗余声明——保留它只为同步口径与给旧式加载器看，两处必须**同步**。0.5.x 是上一条兼容线（`< 0.3` 内核），代码已随 0.6.0 收敛为单形态，不再兼容旧 jobs/settings 双代契约。
+- peer 依赖：`@deepseek-ai/cordis`（必需）、`@deepseek-ai/dsh-settings`（`^0.3.0-rc.4`，单条 caret；0.4.0 起摘掉 optional，老宿主安装会触发 dshmarket 风险横幅而非静默降级）。运行时依赖 `@deepseek-ai/schemastery` 与 `fflate`。
 - `cordis.patch.yml` 把插件以 `id: comfyui` 插入 profile 层栈；`package.json` 的 `dsh` 字段声明 bundle patch 与 client 平台/注入。
 
 ## 常用命令
@@ -144,7 +144,7 @@ Agent ──tools──┐
 | `test-skillpack.mjs` | 离线自测：技能包 slug / frontmatter / 文件 CRUD / 尺寸上限 / 路径穿越防护 / 工作流绑定（需先 `npm run build`，它导入 `lib/skillpack.js`） |
 | `test-convert.mjs` | 离线自测：画布分析与图→API 转换——DynamicCombo 扁平（#10）、bypass 直通与越界引用拒绝（#8）、Set/Get 按名配对（作用域、链式、直通输出、缺 setter）、rgthree Relay/Repeater 连线丢弃（#8）（需先 `npm run build`，它导入 `lib/analyze.js`、`lib/convert.js`） |
 | `test-transfer.mjs` | 离线自测：预设导出→分析→导入回环（参数/技能包字节/空目录/requireSkill 逐项断言）、重名 `（导入）` 后缀、zip-slip 防护、格式与版本拒绝（需先 `npm run build`，它导入 `lib/transfer.js`） |
-| `test-host-compat.mjs` | 离线自测：宿主兼容（0.3.x 单线）——`apply()` 在 0.3.x 形状桩宿主上的注册面、`engines.dsh` 与 dsh-settings peer 对 `^0.3.0-rc.2` 的接纳/拒绝（caret 含 0.3.0 稳定版、不含 0.4.0-0）、`comfyui_run` async 在 0.3.x jobs 契约下的 owner（SessionId）与结果字段（ComfyUI 用桩 `fetch`）、patch/banner 包名一致（`npm run test:host-compat` 会先 build:host；源自 PR #18） |
+| `test-host-compat.mjs` | 离线自测：宿主兼容（0.3.x 单线）——`apply()` 在 0.3.x 形状桩宿主上的注册面、`engines.dsh` 与 dsh-settings peer 对 `^0.3.0-rc.4` 的接纳/拒绝（caret 含 0.3.0 稳定版、不含 0.4.0-0）、`comfyui_run` async 在 0.3.x jobs 契约下的 owner（SessionId）与结果字段（ComfyUI 用桩 `fetch`）、patch/banner 包名一致（`npm run test:host-compat` 会先 build:host；源自 PR #18） |
 | `run-cg-portrait.mjs` / `run-16x9.mjs` | 真机冒烟：打同源路由（默认 `http://127.0.0.1:3080`）跑一次带自定义 prompt 的工作流，需 DSH + ComfyUI 都在运行 |
 
 12. **技能包是"按需披露"，不是常驻 skill**：per-workflow 的技能包**不注册进 `ctx.skills`**。宿主的 skill 目录（`dsh-tool-skill`）会把每个 model-invocable skill 无条件写进一条常驻消息，`modelInvocable: false` 的又会被 `skill` 工具拒绝加载——两头都不满足"用到才可见"。所以披露阶梯挂在 `comfyui_workflow` 上：list 一行摘要 → `action: skill` 取正文 → 模型自己用文件工具读 references。常驻的 `dsh-comfyui-workflows` skill 只负责放那条路由规则。**别把技能包改成 `ctx.skills.register`**，那会让每个工作流都在每轮请求里收费。

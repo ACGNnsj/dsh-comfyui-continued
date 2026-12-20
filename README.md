@@ -16,13 +16,13 @@
   <img src="https://img.shields.io/npm/l/dsh-comfyui-continued" alt="license" />
 </p>
 
-> 本包是上游 [fandc520/dsh-comfyui](https://github.com/fandc520/dsh-comfyui) 的社区延续版（fork），由 [ACGNnsj/dsh-comfyui-continued](https://github.com/ACGNnsj/dsh-comfyui-continued) 维护：0.6.0 起适配 dsh 0.3.0-rc.2 与 ComfyUI 0.49。上游 0.5.x / 0.3.x 旧线仍发布在 `dsh-comfyui` 包名下。
+> 本包是上游 [fandc520/dsh-comfyui](https://github.com/fandc520/dsh-comfyui) 的社区延续版（fork），由 [ACGNnsj/dsh-comfyui-continued](https://github.com/ACGNnsj/dsh-comfyui-continued) 维护：0.6.0 起适配 dsh 0.3.0-rc.4 与 ComfyUI 0.49。上游 0.5.x / 0.3.x 旧线仍发布在 `dsh-comfyui` 包名下。
 >
 > **版本配对（选对 dsh 版本再装，否则 dshmarket 会报风险提示）**：
 >
 > | dsh-comfyui-continued | 配对的 DeepSeek Harness | 说明 |
 > | --- | --- | --- |
-> | **0.6.x（最新，`latest` tag）** | **dsh 0.3.0-rc.2 及以上 0.3.x 线**（`^0.3.0-rc.2`，含 0.3.0 稳定版） | 0.6.0 起适配 dsh 0.3.0-rc.2 与 ComfyUI 0.49（`progress_state` 进度事件、prompt_id 定向中断） |
+> | **0.6.x（最新，`latest` tag）** | **dsh 0.3.0-rc.4 及以上 0.3.x 线**（`^0.3.0-rc.4`，含 0.3.0 稳定版） | 0.6.0 起适配 dsh 0.3.0-rc.4 与 ComfyUI 0.49（`progress_state` 进度事件、prompt_id 定向中断） |
 >
 > 安装：`dsh plugin --profile web add dsh-comfyui-continued`（要求 dsh 0.3.x）。老宿主（dsh < 0.3）请继续装上游的 `dsh-comfyui`。
 

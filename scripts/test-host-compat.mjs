@@ -1,6 +1,6 @@
 /**
  * Offline host-compatibility test: install gate, load seam and the jobs
- * contract, for the single dsh line `engines.dsh` admits (^0.3.0-rc.2).
+ * contract, for the single dsh line `engines.dsh` admits (^0.3.0-rc.4).
  *
  * Drives the plugin's public entry `apply(ctx, entryConfig)` from the built
  * bundle (../lib/index.js) against a stub host context that models ONLY the
@@ -77,7 +77,7 @@ function compareVersions(a, b) {
 
 // Caret bounds mirror real semver: lower bound is the segment version itself
 // (prerelease included), upper bound bumps the leftmost nonzero component and
-// always carries a `-0` prerelease, e.g. `^0.3.0-rc.2` → [0.3.0-rc.2, 0.4.0-0).
+// always carries a `-0` prerelease, e.g. `^0.3.0-rc.4` → [0.3.0-rc.4, 0.4.0-0).
 function caretBounds(segment) {
   const lo = parseVersion(segment)
   if (lo === null) throw new Error(`unparseable range segment: ^${segment}`)
@@ -337,8 +337,8 @@ rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }
 // ---------------------------------------------------------------------------
 // 2. Install gate: dsh 0.3.x reads ONLY engines.dsh (and ignores the peer
 // when it is present); the dsh-settings peer range is kept in sync for
-// tooling and older loaders. Both must admit ^0.3.0-rc.2 — semver caret on
-// 0.3.0-rc.2 is [0.3.0-rc.2, 0.4.0-0), so 0.3.0 stable itself is admitted —
+// tooling and older loaders. Both must admit ^0.3.0-rc.4 — semver caret on
+// 0.3.0-rc.4 is [0.3.0-rc.4, 0.4.0-0), so 0.3.0 stable itself is admitted —
 // and reject out-of-range versions, so the check cannot pass vacuously.
 // ---------------------------------------------------------------------------
 const manifest = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'))
@@ -347,10 +347,10 @@ const gates = {
   'dsh-settings peer': manifest.peerDependencies?.['@deepseek-ai/dsh-settings'],
 }
 const mustSatisfy = [
-  '0.3.0-rc.2',
+  '0.3.0-rc.4',
   '0.3.0',
 ]
-const mustNotSatisfy = ['0.3.0-0', '0.3.0-alpha.1', '0.2.1-rc.2', '0.4.0-0']
+const mustNotSatisfy = ['0.3.0-0', '0.3.0-alpha.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.2.1-rc.2', '0.4.0-0']
 for (const [gate, range] of Object.entries(gates)) {
   check(`manifest declares ${gate}`, typeof range === 'string' && range.length > 0, `range=${JSON.stringify(range)}`)
   if (typeof range !== 'string') continue
