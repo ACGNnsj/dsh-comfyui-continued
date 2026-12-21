@@ -12,6 +12,7 @@ import type { ComfyUIClient } from './comfyui.js'
 import { guessContentType } from './comfyui.js'
 import type { ComfyUIMediaRef } from './comfyui.js'
 import { errorMessage, sendJson } from './http.js'
+import { fenceReject } from './fence.js'
 import type { ComfyUIRuntime } from './tools.js'
 
 /**
@@ -61,6 +62,7 @@ export function mountComfyUIProxy(ctx: Context, runtime: ComfyUIRuntime): (() =>
     kind: 'exact',
     path: '/comfyui/media',
     handler: async (request, response) => {
+      if (fenceReject(ctx, request, response)) return
       runtime.hostHint.record(request)
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         sendJson(response, 405, { error: 'method not allowed' })

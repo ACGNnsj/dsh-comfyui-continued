@@ -6,7 +6,8 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { errorMessage, readJsonBody, readRawBody, sameOrigin, sendJson } from './http.js'
+import { RequestBodyTooLargeError, errorMessage, readJsonBody, readRawBody, sameOrigin, sendJson } from './http.js'
+import { fenceReject } from './fence.js'
 import type { ComfyUIRuntime } from './tools.js'
 import { analyzeWorkflowParameters, comboChildInfo, inputOptions, numberSpecOf, refreshParameterMetadata, uploadKindOf, type Workflow } from './params.js'
 import { collectMedia, historyErrorMessage, mediaProxyUrl, type ComfyUIMediaRef } from './comfyui.js'
@@ -100,6 +101,9 @@ const VIDEO_EXT = /\.(mp4|webm|mov|mkv|avi|m4v)$/i
 const AUDIO_EXT = /\.(mp3|wav|ogg|flac|m4a|aac|opus)$/i
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|tiff?|avif)$/i
 
+/** Ceiling for one multipart upload forwarded to ComfyUI (256 MB). */
+const MAX_UPLOAD_BYTES = 256 * 1024 * 1024
+
 /** The media kind of a file name, falling back to the loader's own kind when
  * the extension says nothing. */
 function mediaKindOfName(name: string, fallback: 'image' | 'video' | 'audio'): 'image' | 'video' | 'audio' {
@@ -192,6 +196,28 @@ async function readSameOriginPost(request: IncomingMessage, response: ServerResp
   return (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>
 }
 
+/** Answer 413, then close the connection: the request body was left paused
+ * (not consumed), so the socket is torn down only after the response flushes. */
+function sendTooLarge(request: IncomingMessage, response: ServerResponse, errorBody: Record<string, unknown>): void {
+  response.setHeader('connection', 'close')
+  sendJson(response, 413, errorBody)
+  response.once('finish', () => request.destroy())
+}
+
+/** Read a raw body under a byte cap; answers 413 with `errorBody` and returns
+ * undefined when the cap is exceeded (the stream stops reading inside). */
+async function readCappedBody(request: IncomingMessage, response: ServerResponse, maxBytes: number, errorBody: Record<string, unknown>): Promise<Buffer | undefined> {
+  try {
+    return await readRawBody(request, { maxBytes })
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) {
+      sendTooLarge(request, response, errorBody)
+      return undefined
+    }
+    throw error
+  }
+}
+
 /**
  * Mount every dsh-comfyui route on the host web server.
  * @returns the disposer, or undefined when no web server is present.
@@ -204,10 +230,12 @@ export function mountComfyUIRoutes(ctx: Context, runtime: ComfyUIRuntime): (() =
 
   // Record the browser's request origin on every route so media URLs can use
   // the address the browser actually reached (loopback, LAN IP, or domain).
+  // The fence runs first: a rejected request never reaches the hint or the route.
   const withHint = (
     handler: (request: IncomingMessage, response: ServerResponse) => void | Promise<void>,
   ): ((request: IncomingMessage, response: ServerResponse) => void | Promise<void>) => {
     return (request, response) => {
+      if (fenceReject(ctx, request, response)) return
       runtime.hostHint.record(request)
       return handler(request, response)
     }
@@ -614,6 +642,10 @@ export function mountComfyUIRoutes(ctx: Context, runtime: ComfyUIRuntime): (() =
         sendJson(response, 405, { error: 'method not allowed' })
         return
       }
+      if (!sameOrigin(request)) {
+        sendJson(response, 403, { error: 'forbidden: same-origin requests only' })
+        return
+      }
       const contentType = request.headers['content-type'] ?? ''
       if (!contentType.startsWith('multipart/form-data')) {
         sendJson(response, 400, { error: 'multipart/form-data required' })
@@ -622,11 +654,16 @@ export function mountComfyUIRoutes(ctx: Context, runtime: ComfyUIRuntime): (() =
       try {
         // Forward the multipart body verbatim (field "image" matches ComfyUI's
         // /upload/image contract); the browser never talks to ComfyUI directly.
-        const raw = await readRawBody(request)
+        // The cap aborts the stream early instead of buffering an unbounded body.
+        const raw = await readRawBody(request, { maxBytes: MAX_UPLOAD_BYTES })
         const client = runtime.createClient(await runtime.getApiKey())
         const result = await client.uploadFile(new Uint8Array(raw), contentType)
         sendJson(response, 200, { ok: true, name: result.name ?? '' })
       } catch (error) {
+        if (error instanceof RequestBodyTooLargeError) {
+          sendTooLarge(request, response, { error: `上传内容不能超过 ${Math.floor(MAX_UPLOAD_BYTES / 1024 / 1024)} MB` })
+          return
+        }
         sendJson(response, 502, { error: errorMessage(error) })
       }
     }),
@@ -843,7 +880,11 @@ export function mountComfyUIRoutes(ctx: Context, runtime: ComfyUIRuntime): (() =
         return
       }
       try {
-        const raw = await readRawBody(request)
+        // The cap is enforced while streaming, so an oversized file aborts early
+        // instead of being buffered whole; the post-hoc check below stays as a
+        // cheap belt-and-braces bound before the store's per-bucket check.
+        const raw = await readCappedBody(request, response, MAX_ASSET_BYTES, { ok: false, error: `单个文件不能超过 ${Math.floor(MAX_ASSET_BYTES / 1024 / 1024)} MB` })
+        if (raw === undefined) return
         if (raw.length === 0) {
           sendJson(response, 200, { ok: false, error: '文件为空' })
           return
@@ -1100,7 +1141,8 @@ export function mountComfyUIRoutes(ctx: Context, runtime: ComfyUIRuntime): (() =
         sendJson(response, 403, { error: 'forbidden: same-origin requests only' })
         return
       }
-      const raw = await readRawBody(request)
+      const raw = await readCappedBody(request, response, MAX_IMPORT_BYTES, { error: `预设包不能超过 ${Math.floor(MAX_IMPORT_BYTES / 1024 / 1024)} MB` })
+      if (raw === undefined) return
       if (raw.length > MAX_IMPORT_BYTES) {
         sendJson(response, 413, { error: `预设包不能超过 ${Math.floor(MAX_IMPORT_BYTES / 1024 / 1024)} MB` })
         return
@@ -1131,7 +1173,8 @@ export function mountComfyUIRoutes(ctx: Context, runtime: ComfyUIRuntime): (() =
         .split(',')
         .map((part) => Number.parseInt(part, 10))
         .filter((index) => Number.isInteger(index) && index >= 0)
-      const raw = await readRawBody(request)
+      const raw = await readCappedBody(request, response, MAX_IMPORT_BYTES, { error: `预设包不能超过 ${Math.floor(MAX_IMPORT_BYTES / 1024 / 1024)} MB` })
+      if (raw === undefined) return
       if (raw.length > MAX_IMPORT_BYTES) {
         sendJson(response, 413, { error: `预设包不能超过 ${Math.floor(MAX_IMPORT_BYTES / 1024 / 1024)} MB` })
         return
