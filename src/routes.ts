@@ -104,6 +104,9 @@ const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|tiff?|avif)$/i
 /** Ceiling for one multipart upload forwarded to ComfyUI (256 MB). */
 const MAX_UPLOAD_BYTES = 256 * 1024 * 1024
 
+/** Ceiling for a JSON POST body (4 MB): workflow JSON is large, but not this large. */
+const MAX_JSON_BYTES = 4 * 1024 * 1024
+
 /** The media kind of a file name, falling back to the loader's own kind when
  * the extension says nothing. */
 function mediaKindOfName(name: string, fallback: 'image' | 'video' | 'audio'): 'image' | 'video' | 'audio' {
@@ -192,8 +195,16 @@ async function readSameOriginPost(request: IncomingMessage, response: ServerResp
     sendJson(response, 403, { error: 'forbidden: same-origin requests only' })
     return undefined
   }
-  const body = await readJsonBody(request)
-  return (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>
+  try {
+    const body = await readJsonBody(request, { maxBytes: MAX_JSON_BYTES })
+    return (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) {
+      sendTooLarge(request, response, { error: `请求体不能超过 ${Math.floor(MAX_JSON_BYTES / 1024 / 1024)} MB` })
+      return undefined
+    }
+    throw error
+  }
 }
 
 /** Answer 413, then close the connection: the request body was left paused
