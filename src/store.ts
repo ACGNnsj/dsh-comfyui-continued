@@ -5,12 +5,24 @@
  * ephemeral, so the asset index is the plugin's memory of what it generated.
  */
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { WorkflowParameter } from './params.js'
 
 /** Trailing newline for the JSON files this store writes. */
 const NEWLINE = '\n'
+
+/** Write a file atomically: same-directory temp file, then rename. */
+async function writeFileAtomic(targetPath: string, content: string): Promise<void> {
+  const tmp = `${targetPath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  try {
+    await writeFile(tmp, content, 'utf8')
+    await rename(tmp, targetPath)
+  } catch (error) {
+    await unlink(tmp).catch(() => undefined)
+    throw error
+  }
+}
 
 /** One saved workflow in the library. */
 export interface StoredWorkflow {
@@ -142,7 +154,7 @@ export class ComfyUIStore {
   async saveMediaSize(name: string, size: { width: number; height: number }): Promise<void> {
     const sizes = await this.loadMediaSizes()
     sizes[name] = size
-    await writeFile(this.mediaSizesPath, `${JSON.stringify(sizes, null, 2)}\n`, 'utf8')
+    await writeFileAtomic(this.mediaSizesPath, `${JSON.stringify(sizes, null, 2)}\n`)
   }
 
   /** Content-hash → file name index: re-uploading identical bytes reuses the
@@ -159,7 +171,7 @@ export class ComfyUIStore {
   async saveMediaHash(hash: string, name: string): Promise<void> {
     const hashes = await this.loadMediaHashes()
     hashes[hash] = name
-    await writeFile(this.mediaHashesPath, `${JSON.stringify(hashes, null, 2)}\n`, 'utf8')
+    await writeFileAtomic(this.mediaHashesPath, `${JSON.stringify(hashes, null, 2)}\n`)
   }
 
   /** The load-area slots: an ordered list where each entry is either a picked
@@ -198,7 +210,7 @@ export class ComfyUIStore {
   }
 
   async saveSlots(slots: LoadSlot[]): Promise<void> {
-    await writeFile(this.currentImagePath, JSON.stringify({ items: slots }, null, 2) + NEWLINE, 'utf8')
+    await writeFileAtomic(this.currentImagePath, JSON.stringify({ items: slots }, null, 2) + NEWLINE)
   }
 
   async listWorkflows(): Promise<StoredWorkflow[]> {
@@ -211,7 +223,7 @@ export class ComfyUIStore {
   }
 
   private async writeWorkflows(list: StoredWorkflow[]): Promise<void> {
-    await writeFile(this.workflowsPath, `${JSON.stringify(list, null, 2)}\n`, 'utf8')
+    await writeFileAtomic(this.workflowsPath, `${JSON.stringify(list, null, 2)}\n`)
   }
 
   /** Create or update a workflow (update when `input.id` matches an existing one). */
@@ -316,7 +328,7 @@ export class ComfyUIStore {
     const index = list.findIndex((record) => record.promptId === promptId)
     if (index === -1) return undefined
     const [removed] = list.splice(index, 1)
-    await writeFile(this.assetsPath, JSON.stringify(list, null, 2) + NEWLINE, 'utf8')
+    await writeFileAtomic(this.assetsPath, JSON.stringify(list, null, 2) + NEWLINE)
     return removed
   }
 
@@ -325,7 +337,7 @@ export class ComfyUIStore {
     if (list.some((entry) => entry.promptId === record.promptId)) return
     list.unshift(record)
     if (list.length > this.maxAssets) list.length = this.maxAssets
-    await writeFile(this.assetsPath, `${JSON.stringify(list, null, 2)}\n`, 'utf8')
+    await writeFileAtomic(this.assetsPath, `${JSON.stringify(list, null, 2)}\n`)
   }
 
   /** Load the persisted queue-tracker state (empty when absent/corrupt). */
@@ -340,6 +352,6 @@ export class ComfyUIStore {
 
   /** Persist the queue-tracker state so completed runs survive restarts. */
   async saveTracked(state: TrackedState): Promise<void> {
-    await writeFile(this.trackedPath, `${JSON.stringify(state)}\n`, 'utf8')
+    await writeFileAtomic(this.trackedPath, `${JSON.stringify(state)}\n`)
   }
 }

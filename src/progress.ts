@@ -17,11 +17,14 @@ export interface RunProgress {
   node: string | null
 }
 
+const MAX_TRACKED_PROMPTS = 128
+
 export class ProgressTracker {
   private readonly progress = new Map<string, RunProgress>()
   private socket: WebSocket | null = null
   private retryTimer: ReturnType<typeof setTimeout> | null = null
   private stopped = true
+  private generation = 0
 
   /** Current progress for one prompt, if the server reported any. */
   get(promptId: string): RunProgress | undefined {
@@ -30,24 +33,37 @@ export class ProgressTracker {
 
   /** Start listening on the server's /ws endpoint. Idempotent per url. */
   attach(wsUrl: string): void {
+    this.dispose()
     this.stopped = false
-    this.connect(wsUrl)
+    const gen = ++this.generation
+    this.connect(wsUrl, gen)
   }
 
-  private connect(wsUrl: string): void {
-    if (this.stopped) return
+  private record(promptId: string, entry: RunProgress): void {
+    if (this.progress.has(promptId)) this.progress.delete(promptId)
+    else if (this.progress.size >= MAX_TRACKED_PROMPTS) {
+      const oldest = this.progress.keys().next().value
+      if (oldest !== undefined) this.progress.delete(oldest)
+    }
+    this.progress.set(promptId, entry)
+  }
+
+  private connect(wsUrl: string, gen: number): void {
+    if (this.stopped || gen !== this.generation) return
     let socket: WebSocket
     try {
       socket = new WebSocket(wsUrl)
     } catch {
-      this.scheduleRetry(wsUrl)
+      this.scheduleRetry(wsUrl, gen)
       return
     }
     this.socket = socket
-    socket.addEventListener('message', (event) => this.onMessage(event.data))
+    socket.addEventListener('message', (event) => {
+      if (gen === this.generation) this.onMessage(event.data)
+    })
     socket.addEventListener('close', () => {
       if (this.socket === socket) this.socket = null
-      this.scheduleRetry(wsUrl)
+      if (gen === this.generation) this.scheduleRetry(wsUrl, gen)
     })
     socket.addEventListener('error', () => {
       try {
@@ -75,7 +91,7 @@ export class ProgressTracker {
       const max = message.data.max
       if (typeof value !== 'number' || typeof max !== 'number') return
       const node = message.data.node
-      this.progress.set(promptId, {
+      this.record(promptId, {
         value,
         max,
         node: typeof node === 'string' && node !== '' ? node : typeof node === 'number' ? String(node) : null,
@@ -105,19 +121,20 @@ export class ProgressTracker {
       }
       if (running) break
     }
-    if (best !== undefined) this.progress.set(promptId, best)
+    if (best !== undefined) this.record(promptId, best)
   }
 
-  private scheduleRetry(wsUrl: string): void {
-    if (this.stopped || this.retryTimer !== null) return
+  private scheduleRetry(wsUrl: string, gen: number): void {
+    if (this.stopped || gen !== this.generation || this.retryTimer !== null) return
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null
-      this.connect(wsUrl)
+      this.connect(wsUrl, gen)
     }, 3_000)
   }
 
   dispose(): void {
     this.stopped = true
+    this.generation += 1
     if (this.retryTimer !== null) {
       clearTimeout(this.retryTimer)
       this.retryTimer = null
